@@ -1,4 +1,4 @@
-// swift-tools-version:6.2
+// swift-tools-version:6.2.3
 import PackageDescription
 
 let package = Package(
@@ -9,12 +9,19 @@ let package = Package(
     products: [
         .executable(name: "vapor", targets: ["VaporToolbox"])
     ],
+    traits: [
+        .trait(name: "MCP", description: "Include the Vapor MCP server."),
+        .default(enabledTraits: ["MCP"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
-        .package(url: "https://github.com/vapor/console-kit.git", exact: "5.0.0-beta.2"),
+        .package(url: "https://github.com/vapor/console-kit.git", exact: "5.0.0-beta.4"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.0"),
         .package(url: "https://github.com/hummingbird-project/swift-mustache.git", from: "2.1.0"),
-        .package(url: "https://github.com/jpsim/Yams.git", from: "6.2.2"),
+        .package(url: "https://github.com/jpsim/Yams.git", from: "6.4.1"),
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
+        .package(url: "https://github.com/swift-server/async-http-client.git", from: "1.37.0"),
+        .package(url: "https://github.com/apple/swift-nio.git", from: "2.100.0"),
     ],
     targets: [
         .executableTarget(
@@ -25,6 +32,10 @@ let package = Package(
                 .product(name: "Subprocess", package: "swift-subprocess"),
                 .product(name: "Mustache", package: "swift-mustache"),
                 .product(name: "Yams", package: "yams"),
+                .product(name: "MCP", package: "swift-sdk", condition: .when(traits: ["MCP"])),
+                .product(name: "AsyncHTTPClient", package: "async-http-client", condition: .when(traits: ["MCP"])),
+                .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["MCP"])),
+                .product(name: "NIOHTTP1", package: "swift-nio", condition: .when(traits: ["MCP"])),
             ],
             swiftSettings: swiftSettings
         ),
@@ -33,6 +44,7 @@ let package = Package(
             dependencies: [
                 .target(name: "VaporToolbox"),
                 .target(name: "BuildToolbox"),
+                .product(name: "MCP", package: "swift-sdk", condition: .when(traits: ["MCP"])),
             ],
             resources: [
                 .copy("Manifests")
@@ -42,7 +54,8 @@ let package = Package(
         .executableTarget(
             name: "BuildToolbox",
             dependencies: [
-                .product(name: "Subprocess", package: "swift-subprocess")
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+                .product(name: "Subprocess", package: "swift-subprocess"),
             ],
             swiftSettings: swiftSettings
         ),

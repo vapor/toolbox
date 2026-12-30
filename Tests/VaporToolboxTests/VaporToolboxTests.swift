@@ -12,6 +12,16 @@ import Foundation
 
 @Suite("Vapor Toolbox Tests")
 struct VaporToolboxTests {
+    @Test("MCP command follows the package trait")
+    func mcpCommandAvailability() throws {
+        let command = try Vapor.parseAsRoot(["mcp"])
+        #if MCP
+        #expect(command is Vapor.MCP)
+        #else
+        #expect(command is Vapor.New)
+        #endif
+    }
+
     @Test("Vapor.version")
     func version() async {
         #expect(await Vapor.version.contains("toolbox: "))
@@ -21,6 +31,16 @@ struct VaporToolboxTests {
     /// so they must be serialized to avoid race conditions.
     @Suite("Vapor.manifest Tests", .serialized)
     struct VaporManifestTests {
+        #if MCP
+        @Test("MCP preprocessing skips template setup")
+        func preprocessMCP() async throws {
+            defer { Vapor.manifest = nil }
+            Vapor.manifest = nil
+            try await Vapor.preprocess(["vapor", "mcp"])
+            #expect(Vapor.manifest == nil)
+        }
+        #endif
+
         #if !os(Android)
         @Test("Vapor.preprocess")
         func preprocess() async throws {

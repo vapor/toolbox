@@ -11,7 +11,27 @@
 
 </div>
 
-🧰 A CLI tool to easily create new Vapor projects.
+🧰 A CLI tool to easily create new Vapor projects and help develop them.
+
+## Overview
+
+The Vapor Toolbox is a command line tool that helps you create new Vapor projects.
+It is the easiest way to get started with Vapor.
+
+The `new` subcommand is the default, so you can omit it when running the Toolbox.
+For example:
+
+```sh
+vapor new Hello -n
+```
+
+is the same as
+
+```sh
+vapor Hello -n
+```
+
+It also provides a MCP server that can help your agent write better Vapor code by providing relevant documentation.
 
 ### Supported Platforms
 
@@ -58,6 +78,12 @@ If you don't want to use `sudo`, pass the `SUDO` variable to the `make install` 
 make install SUDO=false
 ```
 
+To build or install without the MCP server, pass `MCP=false` (the default is `true`):
+
+```sh
+make install MCP=false
+```
+
 Double check the installation was successful by printing help.
 
 ```sh
@@ -65,25 +91,6 @@ vapor --help
 ```
 
 You should see a list of available commands.
-
-## Overview
-
-The Vapor Toolbox is a command line tool that helps you create new Vapor projects.
-It is the easiest way to get started with Vapor.
-
-The Toolbox only has one subcommand: `new`.
-It's marked as the default one, so you can omit it when running the Toolbox.
-For example:
-
-```sh
-vapor new Hello -n
-```
-
-is the same as
-
-```sh
-vapor Hello -n
-```
 
 ### Getting Started
 
@@ -240,3 +247,85 @@ The content of a file can also be a Mustache template, and if you define it as `
 > [!TIP]
 > You can take a look at the [`manifest.yml` file](https://github.com/vapor/template/blob/main/manifest.yml) of the official Vapor template and [an overly complicated one](Tests/VaporToolboxTests/manifest.yml) we use for testing.
 It may also be helpful to look at the [manifest's structure](Sources/VaporToolbox/TemplateManifest.swift).
+
+### MCP Server
+
+The `MCP` Swift package trait includes the server and is enabled by default.
+To build without it, use `swift build --disable-default-traits`, `swift run BuildToolbox --disable-mcp`, or `make build MCP=false`; the resulting executable does not include the `mcp` subcommand.
+
+Run `vapor mcp` to start the read-only documentation MCP server over stdio.
+Configure your MCP client to launch:
+
+```json
+{
+  "mcpServers": {
+    "vapor": {
+      "command": "vapor",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+The server requires network access to `docs.vapor.codes`; it does not inspect your project or run your application.
+Documentation availability and versions depend on the published site.
+
+#### Command-line access
+
+Use `vapor mcp` without a subcommand to start the MCP server.
+To call a documentation tool directly instead, use one of these subcommands:
+
+```sh
+vapor mcp list-versions
+vapor mcp list-sections --version 5.0
+vapor mcp get-documentation https://docs.vapor.codes/5.0/getting-started/hello-world/index.md
+```
+
+The `get-documentation` command accepts one to five space-separated, indexed URLs.
+Omit `--version` from `list-sections` to use the site's default version.
+Each command prints the same JSON array as its MCP tool to standard output; errors are written to standard error with a nonzero exit status.
+Use `vapor mcp --help` or `vapor mcp <command> --help` for usage.
+The CLI is available only when the `MCP` trait is enabled.
+
+#### Tools
+
+All tools are read-only and return JSON arrays encoded as text in their MCP responses.
+Invalid arguments, unknown versions or URLs, and documentation fetch failures are reported as errors.
+
+##### Guide documentation
+
+**`list-versions`** — Discover published guide versions.
+
+- Arguments: none.
+- Returns: each version's `id`, `name`, `path`, `isDefault`, `isPrerelease`, and `deprecated` fields.
+- Use an `id` with `list-sections` to select the guide that matches your project's Vapor dependency.
+
+**`list-sections`** — List indexed guide pages for one version.
+
+- Arguments: optional `version` string from `list-versions`; omit it to use the site's default version.
+- Returns: each page's `version`, `category`, `title`, and Markdown `url`.
+- Example arguments: `{"version": "5.0"}`.
+
+**`get-documentation`** — Retrieve indexed guide pages as Markdown.
+
+- Arguments: `urls`, an array of one to five exact URLs returned by `list-sections`. URLs may come from different guide versions.
+- Returns: pages in the requested order, each with `title`, `url`, and `markdown`.
+- Example arguments: `{"urls": ["https://docs.vapor.codes/5.0/getting-started/hello-world/index.md"]}`.
+
+Discover the current versions and URLs first rather than assuming the examples are still published.
+
+#### Resources
+
+MCP clients can list or attach indexed guide pages as resources:
+
+- **`doc-section`** — `vapor://docs/{+path}` returns an indexed guide page as `text/markdown`. Replace `https://docs.vapor.codes/` in a URL from `list-sections` with `vapor://docs/`; for example, `vapor://docs/5.0/getting-started/hello-world/index.md`.
+Unknown resource URIs are reported as missing.
+
+#### Prompt
+
+**`vapor-task`** — Start a documentation-aware Swift and Vapor development workflow.
+
+- Argument: optional `task` string describing the work, for example `{"task": "Add a route"}`.
+- The prompt includes a catalogue of guide versions, categories, titles, and URLs fetched from the published indexes when the prompt is requested. It fails if the catalogue cannot be loaded.
+- It asks the assistant to check available project code and dependency versions, fetch only relevant guide pages, follow project conventions, and verify changes. If a matching guide version is unavailable or uncertain, it asks the assistant to say so.
+- When supplied and non-empty, `task` is included as a separate user message. The prompt guides the MCP client; the server does not itself inspect the project or execute tests.

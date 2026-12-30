@@ -1,4 +1,6 @@
 #if !os(Android)
+import ArgumentParser
+import Subprocess
 import Testing
 
 @testable import BuildToolbox
@@ -45,6 +47,22 @@ struct BuildToolboxTests {
             .write(to: file, atomically: true, encoding: .utf8)
         let revertedFileContents = try String(contentsOf: file, encoding: .utf8)
         #expect(revertedFileContents == originalFileContents)
+    }
+
+    @Test("Invalid options are rejected and help describes the MCP flag")
+    func invalidBuildArguments() {
+        #expect(throws: (any Error).self) {
+            try Build.parse(["--unknown"])
+        }
+        #expect(Build.helpMessage().contains("--disable-mcp"))
+    }
+
+    @Test("MCP is enabled by default and can be disabled")
+    func mcpBuildArguments() throws {
+        let defaultBuild = try Build.parse([])
+        let withoutMCP = try Build.parse(["--disable-mcp"])
+        #expect(!defaultBuild.buildArguments.description.contains("--disable-default-traits"))
+        #expect(withoutMCP.buildArguments.description.contains("--disable-default-traits"))
     }
 }
 #endif

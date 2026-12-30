@@ -22,6 +22,18 @@ jobs:
       android_copy_files: Tests/VaporToolboxTests/Manifests/
     secrets: inherit
 
+  package-traits:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    if: ${{ !(github.event.pull_request.draft || false) }}
+    container: swift:noble
+    steps:
+      - name: Check out Toolbox
+        uses: actions/checkout@v7
+      - name: Run tests with traits disabled
+        run: swift test --disable-default-traits
+
   submit-dependencies:
     permissions:
       contents: write
