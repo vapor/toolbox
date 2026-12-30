@@ -1,15 +1,10 @@
 #if MCP
 import ArgumentParser
+import Foundation
 import MCP
 import Testing
 
 @testable import VaporToolbox
-
-#if canImport(FoundationEssentials)
-import FoundationEssentials
-#else
-import Foundation
-#endif
 
 @Suite("Vapor MCP server")
 struct MCPServerTests {

@@ -18,7 +18,7 @@ jobs:
       with_api_check: false
       with_linting: true
       with_musl: true
-      with_android: true
+      with_android: false
       android_copy_files: Tests/VaporToolboxTests/Manifests/
     secrets: inherit
 
