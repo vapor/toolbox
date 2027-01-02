@@ -1,6 +1,7 @@
 #if MCP
 import AsyncHTTPClient
 import Foundation
+import Markdown
 import NIOCore
 import NIOHTTP1
 
@@ -163,35 +164,33 @@ struct VaporDocumentation: Sendable {
         guard let indexURL = URL(string: Self.origin + version.path + "llms.txt") else {
             throw DocumentationError.invalidVersions
         }
+        let document = Document(parsing: try await self.fetch(indexURL))
         var category = ""
         var sections: [Section] = []
-        for line in try await self.fetch(indexURL).split(whereSeparator: \.isNewline) {
-            // Markdown level-two headings define the category for following entries.
-            if line.hasPrefix("## ") {
-                category = String(line.dropFirst(3))
+        for block in document.children {
+            if let heading = block as? Heading, heading.level == 2 {
+                category = heading.plainText
                 continue
             }
-            // Ignore headings and malformed or unrelated index entries.
-            guard line.hasPrefix("- ["),
-                let separator = line.range(of: "]("),
-                line.hasSuffix(")")
-            else { continue }
-            let title = String(line[line.index(line.startIndex, offsetBy: 3)..<separator.lowerBound])
-            let urlString = String(line[separator.upperBound..<line.index(before: line.endIndex)])
-            // Require an HTTPS docs.vapor.codes Markdown URL owned by this version.
-            guard let url = URL(string: urlString),
-                urlString.hasPrefix("https://docs.vapor.codes/"),
-                url.scheme == "https",
-                url.host == "docs.vapor.codes",
-                url.port == nil,
-                url.user == nil,
-                url.password == nil,
-                url.query == nil,
-                url.fragment == nil,
-                url.path.hasSuffix("/index.md"),
-                Self.version(for: urlString, in: allVersions)?.id == version.id
-            else { continue }
-            sections.append(Section(version: version.id, category: category, title: title, url: urlString))
+            guard let list = block as? UnorderedList else { continue }
+            for item in list.children {
+                guard let paragraph = item.child(at: 0) as? Paragraph,
+                    let link = paragraph.child(at: 0) as? Link,
+                    let urlString = link.destination,
+                    let url = URL(string: urlString),
+                    urlString.hasPrefix("https://docs.vapor.codes/"),
+                    url.scheme == "https",
+                    url.host == "docs.vapor.codes",
+                    url.port == nil,
+                    url.user == nil,
+                    url.password == nil,
+                    url.query == nil,
+                    url.fragment == nil,
+                    url.path.hasSuffix("/index.md"),
+                    Self.version(for: urlString, in: allVersions)?.id == version.id
+                else { continue }
+                sections.append(Section(version: version.id, category: category, title: link.plainText, url: urlString))
+            }
         }
         guard !sections.isEmpty else { throw DocumentationError.invalidIndex }
         return sections
@@ -276,9 +275,8 @@ struct VaporDocumentation: Sendable {
 
     /// Fetches a UTF-8 document, rejecting unsuccessful responses.
     private static func fetchURL(_ url: URL) async throws -> String {
-        let request = HTTPClientRequest(url: url.absoluteString)
-        let response = try await HTTPClient.shared.execute(request, timeout: .seconds(30))
-        return try await self.responseText(status: Int(response.status.code), url: url) {
+        let response = try await HTTPClient.shared.execute(.init(url: url.absoluteString), timeout: .seconds(30))
+        return try await self.responseText(status: response.status.code, url: url) {
             try await response.body.collect(upTo: .max).readableBytesView
         }
     }
@@ -293,10 +291,10 @@ struct VaporDocumentation: Sendable {
     /// - Throws: A ``DocumentationError`` for an unsuccessful status or invalid UTF-8,
     ///   or an error encountered while collecting the body.
     static func responseText<Bytes: Sequence>(
-        status: Int, url: URL, body: () async throws -> Bytes
+        status: UInt, url: URL, body: () async throws -> Bytes
     ) async throws -> String where Bytes.Element == UInt8 {
         guard (200..<300).contains(status) else {
-            throw DocumentationError.requestFailed(url.absoluteString, status)
+            throw DocumentationError.requestFailed(url.absoluteString, Int(status))
         }
         guard let text = String(bytes: try await body(), encoding: .utf8) else {
             throw DocumentationError.invalidResponse(url.absoluteString)

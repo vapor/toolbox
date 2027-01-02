@@ -22,6 +22,7 @@ let package = Package(
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
         .package(url: "https://github.com/swift-server/async-http-client.git", from: "1.37.0"),
         .package(url: "https://github.com/apple/swift-nio.git", from: "2.100.0"),
+        .package(url: "https://github.com/swiftlang/swift-markdown.git", from: "0.9.0"),
     ],
     targets: [
         .executableTarget(
@@ -36,6 +37,7 @@ let package = Package(
                 .product(name: "AsyncHTTPClient", package: "async-http-client", condition: .when(traits: ["MCP"])),
                 .product(name: "NIOCore", package: "swift-nio", condition: .when(traits: ["MCP"])),
                 .product(name: "NIOHTTP1", package: "swift-nio", condition: .when(traits: ["MCP"])),
+                .product(name: "Markdown", package: "swift-markdown", condition: .when(traits: ["MCP"])),
             ],
             swiftSettings: swiftSettings
         ),

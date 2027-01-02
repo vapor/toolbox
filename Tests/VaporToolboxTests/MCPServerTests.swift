@@ -6,7 +6,7 @@ import Testing
 
 @testable import VaporToolbox
 
-@Suite("Vapor MCP server")
+@Suite("Vapor MCP Server Tests")
 struct MCPServerTests {
     private static let routingURL = "https://docs.vapor.codes/basics/routing/index.md"
     private static let fluentURL = "https://docs.vapor.codes/fluent/model/index.md"
@@ -102,6 +102,63 @@ struct MCPServerTests {
         #expect(sections.map(\.title) == ["Routing", "Model"])
         #expect(sections.map(\.category) == ["Basics", "Fluent"])
         #expect(sections.map(\.url) == [Self.routingURL, Self.fluentURL])
+    }
+
+    @Test("Parses Markdown index structure and ignores unsafe links")
+    func markdownIndex() async throws {
+        let index = """
+            ```markdown
+            ## Not a category
+            - [Not a page](https://docs.vapor.codes/fake/index.md)
+            ```
+
+            ## **Basics** &amp; More ##
+            * [**Routing** guide](https://docs.vapor.codes/basics/routing/index.md "Routing"): Description
+            * [Reference][model]
+            * [Wrong version](https://docs.vapor.codes/5.0/getting-started/hello-world/index.md)
+            * [Query](https://docs.vapor.codes/basics/routing/index.md?x=1)
+            * [Fragment](https://docs.vapor.codes/basics/routing/index.md#section)
+            * [Port](https://docs.vapor.codes:443/basics/routing/index.md)
+            * [External](https://example.com/index.md)
+
+            Another category
+            ----------------
+            - [Hello](https://docs.vapor.codes/getting-started/hello-world/index.md)
+
+            [model]: https://docs.vapor.codes/fluent/model/index.md
+            """
+        let documentation = VaporDocumentation { url in
+            url.absoluteString == "https://docs.vapor.codes/versions.json" ? Self.versions : index
+        }
+        let sections = try await documentation.sections()
+        #expect(sections.map(\.title) == ["Routing guide", "Reference", "Hello"])
+        #expect(sections.map(\.category) == ["Basics & More", "Basics & More", "Another category"])
+        #expect(
+            sections.map(\.url) == [
+                Self.routingURL,
+                Self.fluentURL,
+                "https://docs.vapor.codes/getting-started/hello-world/index.md",
+            ]
+        )
+    }
+
+    @Test("Does not treat code blocks as index entries")
+    func codeBlockIsNotIndex() async throws {
+        let documentation = VaporDocumentation { url in
+            if url.absoluteString == "https://docs.vapor.codes/versions.json" { return Self.versions }
+            return """
+                ```
+                ## Fake
+                - [Fake](https://docs.vapor.codes/fake/index.md)
+                ```
+                """
+        }
+        do {
+            _ = try await documentation.sections()
+            Issue.record("Expected an invalid index error")
+        } catch VaporDocumentation.DocumentationError.invalidIndex {
+            // Expected: the code block does not contain index entries.
+        }
     }
 
     @Test("Fetches indexed pages and rejects unknown URLs")
