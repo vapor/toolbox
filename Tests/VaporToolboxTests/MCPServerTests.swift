@@ -71,19 +71,20 @@ struct MCPServerTests {
         #expect(try decoder.decode([VaporDocumentation.Page].self, from: Data(guides.utf8)).map(\.url) == [Self.routingURL, Self.betaURL])
     }
 
-    @Test("CLI reports tool validation and fetch errors")
-    func cliErrors() async throws {
-        for (arguments, expected) in [
+    @Test(
+        "CLI reports tool validation and fetch errors",
+        arguments: [
             (["get-documentation"], "between one and five"),
             (["get-documentation", "https://example.com/index.md"], "not in the Vapor guide index"),
-        ] {
-            let command = try #require(try Vapor.parseAsRoot(["mcp"] + arguments) as? any MCPToolCommand)
-            do {
-                _ = try await command.toolOutput(documentation: Self.documentation)
-                Issue.record("Expected an error for \(arguments)")
-            } catch {
-                #expect(String(describing: error).contains(expected))
-            }
+        ]
+    )
+    func cliErrors(arguments: [String], expected: String) async throws {
+        let command = try #require(try Vapor.parseAsRoot(["mcp"] + arguments) as? any MCPToolCommand)
+        do {
+            _ = try await command.toolOutput(documentation: Self.documentation)
+            Issue.record("Expected an error for \(arguments)")
+        } catch {
+            #expect(String(describing: error).contains(expected))
         }
     }
 
@@ -336,27 +337,53 @@ struct MCPServerTests {
         await server.stop()
     }
 
-    @Test("Documentation fetch errors are reported by MCP tools")
-    func documentationFetchErrors() async throws {
-        let failures: [VaporDocumentation.DocumentationError] = [
-            .requestFailed(Self.routingURL, 404),
+    @Test(
+        "Documentation fetch errors are reported by MCP tools",
+        arguments: [
+            VaporDocumentation.DocumentationError.requestFailed(Self.routingURL, 404),
             .invalidResponse(Self.routingURL),
         ]
-        for failure in failures {
-            let documentation = VaporDocumentation { _ in throw failure }
-            let server = await Vapor.MCP.makeServer(documentation: documentation)
-            let (clientTransport, serverTransport) = InMemoryTransport.makePair()
-            try await server.start(transport: serverTransport)
-            let client = Client(name: "test-client", version: "1.0.0")
-            try await client.connect(transport: clientTransport)
+    )
+    func documentationFetchErrors(failure: VaporDocumentation.DocumentationError) async throws {
+        let documentation = VaporDocumentation { _ in throw failure }
+        let server = await Vapor.MCP.makeServer(documentation: documentation)
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
+        try await server.start(transport: serverTransport)
+        let client = Client(name: "test-client", version: "1.0.0")
+        try await client.connect(transport: clientTransport)
 
-            let result = try await client.callTool(name: "list-versions")
+        for (name, arguments): (String, [String: MCP.Value]) in [
+            ("list-versions", [:]),
+            ("list-sections", [:]),
+            ("get-documentation", ["urls": [MCP.Value.string(Self.routingURL)]]),
+        ] {
+            let result = try await client.callTool(name: name, arguments: arguments)
             #expect(result.isError)
-            #expect(result.content.first?.textValue == failure.description)
-
-            await client.disconnect()
-            await server.stop()
+            #expect(result.content.first?.textValue == failure.errorDescription)
         }
+
+        await client.disconnect()
+        await server.stop()
+    }
+
+    @Test("Unexpected tool errors use the SDK's sanitized response")
+    func unexpectedToolError() async throws {
+        struct UnexpectedError: Error, CustomStringConvertible {
+            var description: String { "Internal detail" }
+        }
+        let documentation = VaporDocumentation { _ in throw UnexpectedError() }
+        let server = await Vapor.MCP.makeServer(documentation: documentation)
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
+        try await server.start(transport: serverTransport)
+        let client = Client(name: "test-client", version: "1.0.0")
+        try await client.connect(transport: clientTransport)
+
+        let result = try await client.callTool(name: "list-versions")
+        #expect(result.isError)
+        #expect(result.content.first?.textValue == "The tool failed.")
+
+        await client.disconnect()
+        await server.stop()
     }
 }
 #endif
