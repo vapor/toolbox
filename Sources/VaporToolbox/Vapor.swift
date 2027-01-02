@@ -15,10 +15,18 @@ struct Vapor: AsyncParsableCommand {
     static let _configuration = Mutex(
         CommandConfiguration(
             abstract: "Vapor Toolbox (Server-side Swift web framework)",
-            subcommands: [New.self],
+            subcommands: Self.subcommands,
             defaultSubcommand: New.self
         )
     )
+    private static var subcommands: [any ParsableCommand.Type] {
+        #if MCP
+        [New.self, MCP.self]
+        #else
+        [New.self]
+        #endif
+    }
+
     static var configuration: CommandConfiguration {
         get {
             Self._configuration.withLock { $0 }
@@ -62,6 +70,10 @@ struct Vapor: AsyncParsableCommand {
     ///
     /// - Parameter arguments: The command line arguments.
     static func preprocess(_ arguments: [String]) async throws {
+        #if MCP
+        guard arguments.dropFirst().first != "mcp" else { return }
+        #endif
+
         guard !arguments.contains("--version") else {
             Self.configuration.version = await Self.version
             return

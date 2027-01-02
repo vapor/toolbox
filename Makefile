@@ -1,6 +1,17 @@
 DEST ?= /usr/local/bin/vapor
 MANDEST_DIR ?= /usr/local/share/man/man1
 SUDO ?= true
+MCP ?= true
+
+ifeq ($(MCP),true)
+_SWIFT_TRAIT_FLAGS :=
+_BUILD_FLAGS :=
+else ifeq ($(MCP),false)
+_SWIFT_TRAIT_FLAGS := --disable-default-traits
+_BUILD_FLAGS := --disable-mcp
+else
+$(error MCP must be true or false)
+endif
 
 _USE_SUDO := $(shell test $(shell id -u) -ne 0 -a "$(SUDO)" = "true" && echo "sudo" || echo "")
 
@@ -10,9 +21,9 @@ init-git:
 		git commit --allow-empty -m "first commit"; \
 	fi
 generate-manual:
-	swift package generate-manual
+	swift package $(_SWIFT_TRAIT_FLAGS) generate-manual
 build: init-git generate-manual
-	swift run BuildToolbox
+	swift run $(_SWIFT_TRAIT_FLAGS) BuildToolbox $(_BUILD_FLAGS)
 install: build
 	$(_USE_SUDO) mv .build/release/vapor ${DEST}
 	$(_USE_SUDO) chmod 755 ${DEST}

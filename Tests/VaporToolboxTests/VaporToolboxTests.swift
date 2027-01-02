@@ -12,6 +12,16 @@ import Foundation
 
 @Suite("Vapor Toolbox Tests")
 struct VaporToolboxTests {
+    @Test("MCP command follows the package trait")
+    func mcpCommandAvailability() throws {
+        let command = try Vapor.parseAsRoot(["mcp"])
+        #if MCP
+        #expect(command is Vapor.MCP)
+        #else
+        #expect(command is Vapor.New)
+        #endif
+    }
+
     @Test("Vapor.version")
     func version() async {
         #expect(await Vapor.version.contains("toolbox: "))
@@ -21,7 +31,16 @@ struct VaporToolboxTests {
     /// so they must be serialized to avoid race conditions.
     @Suite("Vapor.manifest Tests", .serialized)
     struct VaporManifestTests {
-        #if !os(Android)
+        #if MCP
+        @Test("MCP preprocessing skips template setup")
+        func preprocessMCP() async throws {
+            defer { Vapor.manifest = nil }
+            Vapor.manifest = nil
+            try await Vapor.preprocess(["vapor", "mcp"])
+            #expect(Vapor.manifest == nil)
+        }
+        #endif
+
         @Test("Vapor.preprocess")
         func preprocess() async throws {
             defer { Vapor.manifest = nil }
@@ -30,7 +49,6 @@ struct VaporToolboxTests {
             try await Vapor.preprocess([])
             #expect(Vapor.manifest != nil)
         }
-        #endif
 
         @Test("New command parses nested flag and nested options", arguments: [["--fluent"], []])
         func parseNestedOptions(flags: [String]) throws {
@@ -80,7 +98,6 @@ struct VaporToolboxTests {
         }
     }
 
-    #if !os(Android)
     @Test("Template Manifest", arguments: ["manifest.yml", "manifest.json"])
     func templateManifest(_ file: String) throws {
         let manifestPath = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Manifests").appending(path: file)
@@ -112,7 +129,6 @@ struct VaporToolboxTests {
             }
         }
     }
-    #endif
 
     @Test("Kebab Cased", arguments: ["Hello, World!", "hello-world", "21_hello-World", "hello1world"])
     func kebabcased(_ string: String) {

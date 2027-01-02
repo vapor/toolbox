@@ -1,7 +1,12 @@
 import ArgumentParser
 import ConsoleKit
-import Foundation
 import Subprocess
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 extension Vapor {
     struct New: AsyncParsableCommand {
@@ -122,10 +127,10 @@ extension Vapor {
             }
 
             if !self.buildOptions.noGit {
-                let gitDir = projectURL.appending(path: ".git")
+                let gitDir = projectURL.appending(path: ".git", directoryHint: .isDirectory)
 
                 Vapor.console.info("Creating git repository")
-                if (try? gitDir.checkResourceIsReachable()) ?? false {
+                if FileManager.default.fileExists(atPath: gitDir.path(percentEncoded: false)) {
                     try FileManager.default.removeItem(at: gitDir)  // Clear existing git history
                 }
                 _ = try await Subprocess.run(
