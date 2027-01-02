@@ -18,8 +18,6 @@ jobs:
       with_api_check: false
       with_linting: true
       with_musl: true
-      with_android: false
-      android_copy_files: Tests/VaporToolboxTests/Manifests/
     secrets: inherit
 
   package-traits:
@@ -40,6 +38,11 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     uses: vapor/ci/.github/workflows/submit-deps.yml@main
     secrets: inherit
+
+  foundation-linking:
+    uses: vapor/ci/.github/workflows/check-foundation-linking.yml@c668c06c8b43e5f72bab3fdddfc05367d332d6d3 # main
+    permissions:
+      contents: read
 
   test-makefile:
     permissions:

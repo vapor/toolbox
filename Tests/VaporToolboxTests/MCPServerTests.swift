@@ -1,10 +1,15 @@
 #if MCP
 import ArgumentParser
-import Foundation
 import MCP
 import Testing
 
 @testable import VaporToolbox
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 @Suite("Vapor MCP Server Tests")
 struct MCPServerTests {
@@ -347,7 +352,7 @@ struct MCPServerTests {
 
             let result = try await client.callTool(name: "list-versions")
             #expect(result.isError)
-            #expect(result.content.first?.textValue == failure.localizedDescription)
+            #expect(result.content.first?.textValue == failure.description)
 
             await client.disconnect()
             await server.stop()

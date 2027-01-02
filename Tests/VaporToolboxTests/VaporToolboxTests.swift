@@ -41,7 +41,6 @@ struct VaporToolboxTests {
         }
         #endif
 
-        #if !os(Android)
         @Test("Vapor.preprocess")
         func preprocess() async throws {
             defer { Vapor.manifest = nil }
@@ -50,7 +49,6 @@ struct VaporToolboxTests {
             try await Vapor.preprocess([])
             #expect(Vapor.manifest != nil)
         }
-        #endif
 
         @Test("New command parses nested flag and nested options", arguments: [["--fluent"], []])
         func parseNestedOptions(flags: [String]) throws {
@@ -100,7 +98,6 @@ struct VaporToolboxTests {
         }
     }
 
-    #if !os(Android)
     @Test("Template Manifest", arguments: ["manifest.yml", "manifest.json"])
     func templateManifest(_ file: String) throws {
         let manifestPath = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Manifests").appending(path: file)
@@ -132,7 +129,6 @@ struct VaporToolboxTests {
             }
         }
     }
-    #endif
 
     @Test("Kebab Cased", arguments: ["Hello, World!", "hello-world", "21_hello-World", "hello1world"])
     func kebabcased(_ string: String) {

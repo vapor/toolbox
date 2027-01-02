@@ -1,9 +1,14 @@
 #if MCP
 import AsyncHTTPClient
-import Foundation
 import Markdown
 import NIOCore
 import NIOHTTP1
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 /// Fetches versioned Vapor guide indexes and their indexed Markdown pages.
 ///
@@ -52,7 +57,7 @@ struct VaporDocumentation: Sendable {
     }
 
     /// Errors encountered while discovering or fetching guide pages.
-    enum DocumentationError: LocalizedError {
+    enum DocumentationError: Error, CustomStringConvertible {
         /// The index did not contain any recognized guide pages.
         case invalidIndex
         /// The version manifest was empty or contained ambiguous or unsafe paths.
@@ -68,7 +73,7 @@ struct VaporDocumentation: Sendable {
         /// A response body was not valid UTF-8.
         case invalidResponse(String)
 
-        var errorDescription: String? {
+        var description: String {
             switch self {
             case .invalidIndex:
                 "The Vapor documentation index did not contain any guide pages."

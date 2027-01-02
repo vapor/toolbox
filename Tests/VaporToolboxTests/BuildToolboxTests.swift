@@ -1,4 +1,3 @@
-#if !os(Android)
 import ArgumentParser
 import Subprocess
 import Testing
@@ -65,4 +64,3 @@ struct BuildToolboxTests {
         #expect(withoutMCP.buildArguments.description.contains("--disable-default-traits"))
     }
 }
-#endif
